@@ -1,0 +1,61 @@
+// C4, уровень 2 (контейнеры). Рендер: dot -Tpng -Gdpi=150 c4-container.dot -o c4-container.png
+digraph C4 {
+  graph [rankdir=TB, fontname="Inter", fontsize=11, nodesep=0.55, ranksep=0.75, pad=0.35,
+         splines=spline, bgcolor="white", label=<<B>C4, уровень 2. Контейнеры системы диагностики</B>>, labelloc=t, labeljust=l, newrank=true];
+  node [fontname="Inter", fontsize=11];
+  edge [fontname="Inter", fontsize=9, color="#707070", fontcolor="#333333", arrowsize=0.8, penwidth=1.2];
+
+  subgraph cluster_org {
+    label=<<B>Контур организации</B><BR/><FONT POINT-SIZE="9">NetworkPolicy: исходящий трафик только к узлам этого контура [NFR-01]</FONT>>; style="dashed,rounded"; color="#555555"; fontcolor="#333333"; margin=16;
+  oncall [shape=box, style="rounded,filled", fillcolor="#08427b", color="#073b6f", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Дежурный инженер</B><BR/><FONT POINT-SIZE="9">[Человек]</FONT><BR/><BR/><FONT POINT-SIZE="10">Смотрит отчёты, ставит отметки</FONT>>];
+  researcher [shape=box, style="rounded,filled", fillcolor="#08427b", color="#073b6f", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Исследователь</B><BR/><FONT POINT-SIZE="9">[Человек]</FONT><BR/><BR/><FONT POINT-SIZE="10">Запускает пакетные прогоны</FONT>>];
+  admin [shape=box, style="rounded,filled", fillcolor="#08427b", color="#073b6f", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Администратор</B><BR/><FONT POINT-SIZE="9">[Человек]</FONT><BR/><BR/><FONT POINT-SIZE="10">Настраивает источники и модель</FONT>>];
+  am [shape=box, style="rounded,filled", fillcolor="#8c8c8c", color="#6b6b6b", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Alertmanager</B><BR/><FONT POINT-SIZE="9">[Внешняя система]</FONT><BR/><BR/><FONT POINT-SIZE="10">Алерты о нарушении SLO</FONT>>];
+  subgraph cluster_sys {
+    label=<<B>Система диагностики отказов</B><BR/><FONT POINT-SIZE="9">[Программная система, Kubernetes namespace]</FONT>>; style="dashed,rounded"; color="#1168bd"; fontcolor="#0b4884"; margin=18;
+  api [shape=box, style="rounded,filled", fillcolor="#438dd5", color="#3c7fc0", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Веб-интерфейс и API</B><BR/><FONT POINT-SIZE="9">[Контейнер: Python, FastAPI]</FONT><BR/><BR/><FONT POINT-SIZE="10">Принимает алерты и ручные<BR/>запуски, показывает отчёты,<BR/>принимает отметки, проверяет<BR/>роль пользователя</FONT><BR/><FONT POINT-SIZE="9" COLOR="#dce9f7">FR-01, FR-07, FR-08, NFR-07</FONT>>];
+  queue [shape=box, style="rounded,filled", fillcolor="#438dd5", color="#3c7fc0", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Очередь задач</B><BR/><FONT POINT-SIZE="9">[Контейнер: очередь: Redis]</FONT><BR/><BR/><FONT POINT-SIZE="10">Задачи на диагностику,<BR/>ограничение параллельных<BR/>сеансов</FONT><BR/><FONT POINT-SIZE="9" COLOR="#dce9f7">NFR-04</FONT>>];
+  orch [shape=box, style="rounded,filled", fillcolor="#438dd5", color="#3c7fc0", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Оркестратор диагностики</B><BR/><FONT POINT-SIZE="9">[Контейнер: Python]</FONT><BR/><BR/><FONT POINT-SIZE="10">Строит граф вызовов, ранжирует<BR/>кандидатов, ведёт цикл LLM-агента,<BR/>проверяет вердикты по схеме,<BR/>восстанавливает путь, при сбое LLM<BR/>выдаёт top-k</FONT><BR/><FONT POINT-SIZE="9" COLOR="#dce9f7">FR-03…FR-07, NFR-03, NFR-04, NFR-08</FONT>>];
+  gw [shape=box, style="rounded,filled", fillcolor="#438dd5", color="#3c7fc0", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Шлюз инструментов</B><BR/><FONT POINT-SIZE="9">[Контейнер: Python]</FONT><BR/><BR/><FONT POINT-SIZE="10">Единственный компонент с доступом<BR/>к хранилищам: список разрешённых<BR/>инструментов, окно и лимиты,<BR/>шаблоны логов, бюджет токенов,<BR/>разметка данных</FONT><BR/><FONT POINT-SIZE="9" COLOR="#dce9f7">FR-02, NFR-02, NFR-03, NFR-05, NFR-09</FONT>>];
+  eval [shape=box, style="rounded,filled", fillcolor="#438dd5", color="#3c7fc0", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Модуль оценки</B><BR/><FONT POINT-SIZE="9">[Контейнер: Python, CLI]</FONT><BR/><BR/><FONT POINT-SIZE="10">Пакетные прогоны по случаям,<BR/>расчёт AC@k, Avg@k, Node F1,<BR/>Edge F1, абляция компонентов</FONT><BR/><FONT POINT-SIZE="9" COLOR="#dce9f7">FR-09, NFR-10</FONT>>];
+  db [shape=cylinder, style=filled, fillcolor="#438dd5", color="#3c7fc0", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>БД диагностики</B><BR/><FONT POINT-SIZE="9">[Контейнер: БД: PostgreSQL 16]</FONT><BR/><BR/><FONT POINT-SIZE="10">Инциденты, сеансы, гипотезы,<BR/>доказательства, журнал шагов<BR/>агента, аудит</FONT><BR/><FONT POINT-SIZE="9" COLOR="#dce9f7">NFR-06, NFR-10</FONT>>];
+  }
+  tel [shape=box, style="rounded,filled", fillcolor="#8c8c8c", color="#6b6b6b", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Хранилища телеметрии</B><BR/><FONT POINT-SIZE="9">[Внешняя система]</FONT><BR/><BR/><FONT POINT-SIZE="10">Prometheus, Loki, Tempo</FONT>>];
+  llm [shape=box, style="rounded,filled", fillcolor="#8c8c8c", color="#6b6b6b", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>LLM-сервер</B><BR/><FONT POINT-SIZE="9">[Внешняя система]</FONT><BR/><BR/><FONT POINT-SIZE="10">vLLM на GPU, OpenAI-<BR/>совместимый API</FONT>>];
+  chat [shape=box, style="rounded,filled", fillcolor="#8c8c8c", color="#6b6b6b", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Мессенджер команды</B><BR/><FONT POINT-SIZE="9">[Внешняя система]</FONT><BR/><BR/><FONT POINT-SIZE="10">Mattermost</FONT>>];
+  idp [shape=box, style="rounded,filled", fillcolor="#8c8c8c", color="#6b6b6b", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Провайдер учётных записей</B><BR/><FONT POINT-SIZE="9">[Внешняя система]</FONT><BR/><BR/><FONT POINT-SIZE="10">Keycloak, OIDC</FONT>>];
+  ds [shape=box, style="rounded,filled", fillcolor="#8c8c8c", color="#6b6b6b", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Наборы данных</B><BR/><FONT POINT-SIZE="9">[Внешняя система]</FONT><BR/><BR/><FONT POINT-SIZE="10">RCAEval, OpenRCA, OpenRCA 2.0,<BR/>свой стенд</FONT>>];
+  }
+  cloud [shape=box, style="rounded,dashed", fillcolor="#ffffff", color="#c62828", fontcolor="#c62828", penwidth=1.5, margin="0.18,0.12", label=<<B>Облачные LLM-API</B><BR/><FONT POINT-SIZE="9">[Внешняя система]</FONT><BR/><BR/><FONT POINT-SIZE="10">Не используются</FONT>>];
+  { rank=same; oncall; am; admin; researcher; }
+  { rank=same; api; eval; }
+  { rank=same; queue; db; }
+  { rank=same; orch; }
+  { rank=same; gw; llm; chat; idp; }
+  { rank=same; tel; ds; cloud; }
+  am -> api [label=<алерты<BR/><FONT POINT-SIZE="8" COLOR="#555555">[HTTPS, webhook]</FONT>>];
+  oncall -> api [label=<отчёты, отметки<BR/><FONT POINT-SIZE="8" COLOR="#555555">[HTTPS]</FONT>>];
+  admin -> api [label=<настройки, роли<BR/><FONT POINT-SIZE="8" COLOR="#555555">[HTTPS]</FONT>>];
+  researcher -> eval [label=<запуск экспериментов<BR/><FONT POINT-SIZE="8" COLOR="#555555">[CLI]</FONT>>];
+  api -> idp [label=<проверка токена и роли<BR/><FONT POINT-SIZE="8" COLOR="#555555">[OIDC]</FONT>>];
+  api -> queue [label=<ставит задачу<BR/><FONT POINT-SIZE="8" COLOR="#555555">[Redis]</FONT>>];
+  api -> db [label=<инциденты, отчёты, аудит<BR/><FONT POINT-SIZE="8" COLOR="#555555">[SQL]</FONT>>];
+  eval -> queue [label=<сеансы по случаям<BR/><FONT POINT-SIZE="8" COLOR="#555555">[Redis]</FONT>>];
+  eval -> db [label=<эксперименты, метрики<BR/><FONT POINT-SIZE="8" COLOR="#555555">[SQL]</FONT>>];
+  queue -> orch [label=<задача run_id<BR/><FONT POINT-SIZE="8" COLOR="#555555">[Redis]</FONT>>];
+  orch -> db [label=<сеансы, гипотезы, журнал<BR/><FONT POINT-SIZE="8" COLOR="#555555">[SQL]</FONT>>];
+  orch -> llm [label=<промпт и JSON-схема ответа<BR/><FONT POINT-SIZE="8" COLOR="#555555">[HTTP, OpenAI API]</FONT>>];
+  orch -> gw [label=<вызовы инструментов<BR/><FONT POINT-SIZE="8" COLOR="#555555">[HTTP, JSON]</FONT>>];
+  orch -> chat [label=<краткий отчёт и ссылка<BR/><FONT POINT-SIZE="8" COLOR="#555555">[HTTPS]</FONT>>];
+  gw -> tel [label=<только чтение<BR/><FONT POINT-SIZE="8" COLOR="#555555">[PromQL, LogQL, TraceQL]</FONT>>];
+  gw -> ds [label=<телеметрия и разметка<BR/>случаев<BR/><FONT POINT-SIZE="8" COLOR="#555555">[Parquet, CSV]</FONT>>];
+  orch -> cloud [label=<запрещено<BR/><FONT POINT-SIZE="8" COLOR="#555555">[NFR-01]</FONT>>, style=dashed, color="#c62828", fontcolor="#c62828", penwidth=1.6, constraint=false];
+  legend [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="3" CELLPADDING="3" COLOR="#aaaaaa">
+    <TR><TD COLSPAN="2" ALIGN="LEFT"><B>Обозначения</B></TD></TR>
+    <TR><TD BGCOLOR="#08427b" WIDTH="22"> </TD><TD ALIGN="LEFT">человек</TD></TR><TR><TD BGCOLOR="#438dd5" WIDTH="22"> </TD><TD ALIGN="LEFT">контейнер системы</TD></TR><TR><TD BGCOLOR="#8c8c8c" WIDTH="22"> </TD><TD ALIGN="LEFT">внешняя система в контуре</TD></TR>
+    <TR><TD BORDER="1" SIDES="B" COLOR="#c62828" STYLE="dashed" WIDTH="22"> </TD><TD ALIGN="LEFT"><FONT COLOR="#c62828">запрещённая связь</FONT></TD></TR>
+    <TR><TD COLSPAN="2" ALIGN="LEFT"><FONT POINT-SIZE="9">FR и NFR: требования из раздела 1 отчёта</FONT></TD></TR>
+  </TABLE>>];
+
+  { rank=same; legend; researcher; }
+}
