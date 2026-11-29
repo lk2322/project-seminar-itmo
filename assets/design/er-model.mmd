@@ -1,0 +1,193 @@
+---
+config:
+  layout: elk
+  elk:
+    mergeEdges: false
+    nodePlacementStrategy: NETWORK_SIMPLEX
+---
+%% ER-диаграмма БД системы диагностики (нотация IE). Сгенерирована из docs/design/schema.sql.
+%% Открыть и отредактировать: https://mermaid.live
+erDiagram
+  direction TB
+  monitored_system["monitored_system: Наблюдаемая система"] {
+    smallint id PK
+    text name UK
+    text kind
+  }
+  service["service: Сервис"] {
+    integer id PK
+    smallint system_id FK
+    text name
+  }
+  fault_type["fault_type: Тип отказа"] {
+    smallint id PK
+    text code UK
+    text title
+    text category
+  }
+  app_user["app_user: Пользователь"] {
+    integer id PK
+    text login UK
+    user_role role
+    timestamptz created_at
+  }
+  model_config["model_config: Конфигурация модели"] {
+    integer id PK
+    text model_name
+    text model_digest
+    numeric temperature
+    integer seed "NULL"
+    smallint max_steps
+    smallint time_limit_s
+    integer token_budget
+    text prompt_version
+    timestamptz created_at
+  }
+  dataset_case["dataset_case: Случай из набора данных"] {
+    integer id PK
+    text dataset
+    text dataset_version
+    text case_ref
+    integer true_service_id FK
+    smallint true_fault_type_id FK "NULL"
+    jsonb true_path "NULL"
+  }
+  experiment["experiment: Эксперимент"] {
+    integer id PK
+    text name
+    integer config_id FK
+    text dataset
+    text dataset_version
+    text_array ablation
+    integer started_by FK
+    timestamptz started_at
+    timestamptz finished_at "NULL"
+    jsonb metrics "NULL"
+  }
+  incident["incident: Инцидент"] {
+    bigint id PK
+    incident_source source
+    integer symptom_service_id FK
+    text alert_fingerprint "NULL"
+    integer dataset_case_id FK "NULL"
+    timestamptz window_start
+    timestamptz window_end
+    integer created_by FK "NULL"
+    timestamptz created_at
+  }
+  diagnosis_run["diagnosis_run: Сеанс диагностики"] {
+    bigint id PK
+    bigint incident_id FK
+    integer config_id FK
+    integer experiment_id FK "NULL"
+    run_status status
+    integer root_cause_service_id FK "NULL"
+    smallint fault_type_id FK "NULL"
+    text degraded_reason "NULL"
+    text summary "NULL"
+    timestamptz started_at
+    timestamptz finished_at "NULL"
+  }
+  candidate["candidate: Кандидат"] {
+    bigint id PK
+    bigint run_id FK
+    integer service_id FK
+    smallint rank
+    real score
+    text method
+  }
+  hypothesis["hypothesis: Гипотеза"] {
+    bigint id PK
+    bigint candidate_id FK
+    smallint fault_type_id FK "NULL"
+    text statement
+    verdict verdict "NULL"
+    timestamptz decided_at "NULL"
+  }
+  agent_step["agent_step: Шаг агента"] {
+    bigint id PK
+    bigint run_id FK
+    smallint step_no
+    step_kind kind
+    text tool_name "NULL"
+    jsonb arguments "NULL"
+    step_status status
+    integer tokens_in "NULL"
+    integer tokens_out "NULL"
+    integer duration_ms
+    text result_ref "NULL"
+    timestamptz created_at
+  }
+  evidence["evidence: Доказательство"] {
+    bigint id PK
+    bigint hypothesis_id FK
+    bigint step_id FK
+    signal_kind signal
+    text summary
+    boolean supports
+  }
+  propagation_step["propagation_step: Шаг пути распространения"] {
+    bigint run_id PK, FK
+    smallint order_no PK
+    integer from_service_id FK
+    integer to_service_id FK
+    bigint evidence_id FK "NULL"
+  }
+  feedback["feedback: Обратная связь"] {
+    bigint id PK
+    bigint run_id FK
+    integer user_id FK
+    boolean is_correct
+    integer actual_service_id FK "NULL"
+    smallint actual_fault_type_id FK "NULL"
+    text comment "NULL"
+    timestamptz created_at
+  }
+  audit_event["audit_event: Событие аудита"] {
+    bigint id PK
+    integer user_id FK "NULL"
+    text action
+    text object_type
+    bigint object_id "NULL"
+    jsonb details "NULL"
+    timestamptz created_at
+  }
+  monitored_system ||--o{ service : "состоит из"
+  service ||--o{ dataset_case : "эталон"
+  fault_type |o--o{ dataset_case : "эталон"
+  model_config ||--o{ experiment : "использует"
+  app_user ||--o{ experiment : "запустил"
+  service ||--o{ incident : "симптом"
+  dataset_case |o--o{ incident : "воспроизводит"
+  app_user |o--o{ incident : "запустил"
+  incident ||--o{ diagnosis_run : "диагностируется"
+  model_config ||--o{ diagnosis_run : "выполнен с"
+  experiment |o--o{ diagnosis_run : "входит в"
+  service |o--o{ diagnosis_run : "первопричина"
+  fault_type |o--o{ diagnosis_run : "тип"
+  diagnosis_run ||--o{ candidate : "отобраны"
+  service ||--o{ candidate : "кандидат"
+  candidate ||--o{ hypothesis : "проверяется"
+  fault_type |o--o{ hypothesis : "предполагает"
+  diagnosis_run ||--o{ agent_step : "журнал"
+  hypothesis ||--o{ evidence : "подтверждает"
+  agent_step ||--o{ evidence : "получено"
+  diagnosis_run ||--o{ propagation_step : "путь"
+  service ||--o{ propagation_step : "откуда"
+  service ||--o{ propagation_step : "куда"
+  evidence |o--o{ propagation_step : "обосновано"
+  diagnosis_run ||--o{ feedback : "оценка"
+  app_user ||--o{ feedback : "оставил"
+  service |o--o{ feedback : "факт"
+  fault_type |o--o{ feedback : "факт"
+  app_user |o--o{ audit_event : "совершил"
+  classDef core fill:#e3eefa,stroke:#1f5f9e,stroke-width:2px
+  class incident,diagnosis_run,candidate,hypothesis,propagation_step core
+  classDef log fill:#fdeee2,stroke:#b3561b,stroke-width:2px
+  class agent_step,evidence log
+  classDef exp fill:#e6f4ea,stroke:#2f7d4a,stroke-width:2px
+  class model_config,dataset_case,experiment exp
+  classDef access fill:#f1eaf9,stroke:#6b3fa0,stroke-width:2px
+  class app_user,feedback,audit_event access
+  classDef ref fill:#eef1f4,stroke:#5b6b7a,stroke-width:2px
+  class monitored_system,service,fault_type ref
