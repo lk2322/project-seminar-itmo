@@ -1,0 +1,45 @@
+// C4, уровень 1 (контекст). Рендер: dot -Tpng -Gdpi=150 c4-context.dot -o c4-context.png
+digraph C4 {
+  graph [rankdir=TB, fontname="Inter", fontsize=11, nodesep=0.55, ranksep=0.75, pad=0.35,
+         splines=spline, bgcolor="white", label=<<B>C4, уровень 1. Контекст системы диагностики отказов</B>>, labelloc=t, labeljust=l, newrank=true];
+  node [fontname="Inter", fontsize=11];
+  edge [fontname="Inter", fontsize=9, color="#707070", fontcolor="#333333", arrowsize=0.8, penwidth=1.2];
+
+  subgraph cluster_org {
+    label=<<B>Контур организации</B><BR/><FONT POINT-SIZE="9">сеть без выхода во внешние сервисы [NFR-01]</FONT>>; style="dashed,rounded"; color="#555555"; fontcolor="#333333"; margin=18;
+  oncall [shape=box, style="rounded,filled", fillcolor="#08427b", color="#073b6f", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Дежурный инженер (SRE)</B><BR/><FONT POINT-SIZE="9">[Человек]</FONT><BR/><BR/><FONT POINT-SIZE="10">Получает отчёт о вероятной<BR/>причине отказа, проверяет<BR/>доказательства, подтверждает<BR/>вывод или указывает<BR/>фактическую причину</FONT>>];
+  researcher [shape=box, style="rounded,filled", fillcolor="#08427b", color="#073b6f", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Исследователь</B><BR/><FONT POINT-SIZE="9">[Человек]</FONT><BR/><BR/><FONT POINT-SIZE="10">Запускает пакетную оценку на<BR/>размеченных наборах и<BR/>сравнивает конфигурации модели</FONT>>];
+  admin [shape=box, style="rounded,filled", fillcolor="#08427b", color="#073b6f", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Администратор платформы</B><BR/><FONT POINT-SIZE="9">[Человек]</FONT><BR/><BR/><FONT POINT-SIZE="10">Подключает источники<BR/>телеметрии и модель, назначает<BR/>роли</FONT>>];
+  diag [shape=box, style="rounded,filled", fillcolor="#1168bd", color="#0b4884", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Система диагностики отказов</B><BR/><FONT POINT-SIZE="9">[Программная система]</FONT><BR/><BR/><FONT POINT-SIZE="10">Находит сервис-первопричину и тип<BR/>отказа, восстанавливает путь<BR/>распространения и объясняет вывод со<BR/>ссылками на метрики, логи и трассы</FONT><BR/><FONT POINT-SIZE="9" COLOR="#dce9f7">FR-01 … FR-09</FONT>>];
+  am [shape=box, style="rounded,filled", fillcolor="#8c8c8c", color="#6b6b6b", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Alertmanager</B><BR/><FONT POINT-SIZE="9">[Внешняя система]</FONT><BR/><BR/><FONT POINT-SIZE="10">Присылает алерты о нарушении<BR/>SLO и порогов</FONT>>];
+  tel [shape=box, style="rounded,filled", fillcolor="#8c8c8c", color="#6b6b6b", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Хранилища телеметрии</B><BR/><FONT POINT-SIZE="9">[Внешняя система]</FONT><BR/><BR/><FONT POINT-SIZE="10">Prometheus (метрики), Loki<BR/>(логи), Tempo (трассы)</FONT>>];
+  app [shape=box, style="rounded,filled", fillcolor="#8c8c8c", color="#6b6b6b", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Наблюдаемое приложение</B><BR/><FONT POINT-SIZE="9">[Внешняя система]</FONT><BR/><BR/><FONT POINT-SIZE="10">Микросервисы,<BR/>инструментированные<BR/>OpenTelemetry: Online<BR/>Boutique, Train Ticket и др.</FONT>>];
+  llm [shape=box, style="rounded,filled", fillcolor="#8c8c8c", color="#6b6b6b", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>LLM-сервер</B><BR/><FONT POINT-SIZE="9">[Внешняя система]</FONT><BR/><BR/><FONT POINT-SIZE="10">Открытая модель на GPU за<BR/>OpenAI-совместимым API (vLLM<BR/>или Ollama)</FONT>>];
+  chat [shape=box, style="rounded,filled", fillcolor="#8c8c8c", color="#6b6b6b", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Мессенджер команды</B><BR/><FONT POINT-SIZE="9">[Внешняя система]</FONT><BR/><BR/><FONT POINT-SIZE="10">Доставляет краткий отчёт<BR/>дежурному (Mattermost)</FONT>>];
+  idp [shape=box, style="rounded,filled", fillcolor="#8c8c8c", color="#6b6b6b", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Провайдер учётных записей</B><BR/><FONT POINT-SIZE="9">[Внешняя система]</FONT><BR/><BR/><FONT POINT-SIZE="10">Вход и роли пользователей по<BR/>OIDC (Keycloak)</FONT>>];
+  ds [shape=box, style="rounded,filled", fillcolor="#8c8c8c", color="#6b6b6b", fontcolor="white", penwidth=1.5, margin="0.18,0.12", label=<<B>Наборы данных</B><BR/><FONT POINT-SIZE="9">[Внешняя система]</FONT><BR/><BR/><FONT POINT-SIZE="10">Локальные копии RCAEval,<BR/>OpenRCA, OpenRCA 2.0 и случаи<BR/>со своего стенда</FONT>>];
+  }
+  cloud [shape=box, style="rounded,dashed", fillcolor="#ffffff", color="#c62828", fontcolor="#c62828", penwidth=1.5, margin="0.18,0.12", label=<<B>Облачные LLM-API</B><BR/><FONT POINT-SIZE="9">[Внешняя система]</FONT><BR/><BR/><FONT POINT-SIZE="10">Внешние сервисы моделей.<BR/>Телеметрия туда не передаётся</FONT>>];
+  { rank=same; oncall; researcher; admin; }
+  { rank=same; am; app; }
+  { rank=same; tel; llm; chat; idp; ds; cloud; }
+  oncall -> diag [label=<смотрит отчёты, ставит<BR/>отметки<BR/><FONT POINT-SIZE="8" COLOR="#555555">[HTTPS]</FONT>>];
+  researcher -> diag [label=<запускает эксперименты,<BR/>читает метрики<BR/><FONT POINT-SIZE="8" COLOR="#555555">[CLI, HTTPS]</FONT>>];
+  admin -> diag [label=<настраивает источники,<BR/>модель, роли<BR/><FONT POINT-SIZE="8" COLOR="#555555">[HTTPS]</FONT>>];
+  am -> diag [label=<алерты<BR/><FONT POINT-SIZE="8" COLOR="#555555">[HTTPS, webhook]</FONT>>];
+  app -> tel [label=<метрики, логи, трассы<BR/><FONT POINT-SIZE="8" COLOR="#555555">[OTLP через OTel Collector]</FONT>>];
+  diag -> tel [label=<запросы только на чтение<BR/><FONT POINT-SIZE="8" COLOR="#555555">[PromQL, LogQL, TraceQL]</FONT>>];
+  diag -> llm [label=<промпты и ответы по JSON-<BR/>схеме<BR/><FONT POINT-SIZE="8" COLOR="#555555">[HTTP, OpenAI API]</FONT>>];
+  diag -> chat [label=<отчёт и ссылка<BR/><FONT POINT-SIZE="8" COLOR="#555555">[HTTPS]</FONT>>];
+  diag -> idp [label=<проверка токена и роли<BR/><FONT POINT-SIZE="8" COLOR="#555555">[OIDC]</FONT>>];
+  diag -> ds [label=<случаи и эталонная<BR/>разметка<BR/><FONT POINT-SIZE="8" COLOR="#555555">[файлы Parquet, CSV]</FONT>>];
+  diag -> cloud [label=<запрещено сетевой<BR/>политикой<BR/><FONT POINT-SIZE="8" COLOR="#555555">[NFR-01]</FONT>>, style=dashed, color="#c62828", fontcolor="#c62828", penwidth=1.6, constraint=false];
+  legend [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="3" CELLPADDING="3" COLOR="#aaaaaa">
+    <TR><TD COLSPAN="2" ALIGN="LEFT"><B>Обозначения</B></TD></TR>
+    <TR><TD BGCOLOR="#08427b" WIDTH="22"> </TD><TD ALIGN="LEFT">человек</TD></TR><TR><TD BGCOLOR="#1168bd" WIDTH="22"> </TD><TD ALIGN="LEFT">проектируемая система</TD></TR><TR><TD BGCOLOR="#8c8c8c" WIDTH="22"> </TD><TD ALIGN="LEFT">внешняя система в контуре</TD></TR>
+    <TR><TD BORDER="1" SIDES="B" COLOR="#c62828" STYLE="dashed" WIDTH="22"> </TD><TD ALIGN="LEFT"><FONT COLOR="#c62828">запрещённая связь</FONT></TD></TR>
+    <TR><TD COLSPAN="2" ALIGN="LEFT"><FONT POINT-SIZE="9">FR и NFR: требования из раздела 1 отчёта</FONT></TD></TR>
+  </TABLE>>];
+
+  { rank=same; legend; am; }
+}

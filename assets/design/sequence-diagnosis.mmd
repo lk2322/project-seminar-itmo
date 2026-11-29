@@ -1,0 +1,72 @@
+%% UML-диаграмма последовательности: сеанс диагностики от алерта до отметки дежурного.
+%% В квадратных скобках указаны требования из docs/design/report.md.
+%% Открыть и отредактировать: https://mermaid.live
+sequenceDiagram
+  autonumber
+  participant AM as Alertmanager
+  box rgb(232,241,251) Система диагностики
+    participant API as Веб-интерфейс и API
+    participant DB as БД диагностики<br/>(PostgreSQL)
+    participant OR as Оркестратор<br/>диагностики
+    participant GW as Шлюз<br/>инструментов
+  end
+  box rgb(242,242,242) Инфраструктура в контуре организации
+    participant TS as Хранилища телеметрии<br/>(Prometheus, Loki, Tempo)
+    participant LLM as LLM-сервер<br/>(vLLM, локально)
+  end
+  participant CH as Канал оповещений
+  actor ENG as Дежурный инженер
+
+  AM->>API: POST /api/v1/alerts (webhook) [FR-01]
+  API->>DB: incident,<br/>diagnosis_run (queued)
+  API-)OR: задача run_id<br/>через очередь Redis
+  API-->>AM: 202 Accepted
+  OR->>DB: status = collecting
+
+  par Граф вызовов [FR-03]
+    OR->>GW: get_service_graph<br/>(окно инцидента)
+    GW->>TS: TraceQL: спаны за окно
+    TS-->>GW: спаны
+    GW-->>OR: рёбра: вызовы,<br/>задержка, ошибки
+  and Сводка метрик [FR-02]
+    OR->>GW: get_metrics_summary<br/>(сервисы, окно)
+    GW->>TS: PromQL: задержка,<br/>ошибки, CPU, память
+    TS-->>GW: временные ряды
+    GW-->>OR: точки изменения<br/>по сервисам
+  end
+
+  OR->>OR: оценить аномалии,<br/>ранжировать сервисы<br/>по графу [FR-04]
+  OR->>DB: candidate (top-k),<br/>status = verifying
+
+  loop Пока есть непроверенные кандидаты, но не больше 20 шагов и 4 минут [FR-05, NFR-04]
+    OR->>LLM: граф, аномалии, гипотеза,<br/>JSON-схема ответа
+    LLM-->>OR: вызов инструмента или вердикт по гипотезе
+    alt Модель запросила данные
+      OR->>GW: search_logs /<br/>query_metrics / get_traces
+      GW->>GW: инструмент в списке?<br/>окно и лимит строк?<br/>[NFR-02]
+      alt Запрос нарушает правила
+        GW-->>OR: отказ,<br/>status = rejected
+      else Запрос допустим
+        GW->>TS: LogQL / PromQL / TraceQL,<br/>учётка только для чтения
+        TS-->>GW: данные
+        GW->>GW: шаблоны логов (Drain),<br/>обрезка до бюджета токенов,<br/>разметка «данные, не инструкции»<br/>[NFR-03, NFR-05]
+        GW-->>OR: сжатый результат
+      end
+      OR->>DB: agent_step: запрос, статус,<br/>токены, время [NFR-06]
+    else Модель вынесла вердикт
+      OR->>OR: проверить ответ по схеме<br/>и ссылки на шаги сеанса<br/>[NFR-03]
+      OR->>DB: hypothesis.verdict, evidence
+    end
+  end
+
+  alt Первопричина подтверждена
+    OR->>OR: восстановить путь<br/>от первопричины к симптому<br/>[FR-06]
+    OR->>DB: propagation_step, отчёт,<br/>status = done [FR-07]
+  else Нет подтверждения, LLM недоступна или истекли 4 минуты
+    OR->>DB: отчёт по top-k,<br/>status = undetermined<br/>или degraded [NFR-08]
+  end
+
+  OR->>CH: краткий отчёт и ссылка [FR-08]
+  CH-->>ENG: уведомление
+  ENG->>API: открыть отчёт, подтвердить или указать причину<br/>(вход через OIDC, роль oncall) [NFR-07]
+  API->>DB: feedback, audit_event
