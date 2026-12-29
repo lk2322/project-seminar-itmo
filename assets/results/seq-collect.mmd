@@ -1,0 +1,31 @@
+sequenceDiagram
+  autonumber
+  participant AM as Alertmanager
+  participant API as Веб-интерфейс<br/>и API
+  participant DB as БД<br/>диагностики
+  participant OR as Оркестратор
+  participant GW as Шлюз<br/>инструментов
+  participant TS as Хранилища<br/>телеметрии
+  AM->>API: алерт (webhook)<br/>[FR-01]
+  API->>DB: incident,<br/>run: queued
+  API-)OR: run_id через очередь Redis
+  API-->>AM: 202 Accepted
+  OR->>DB: collecting
+  par Граф вызовов [FR-03]
+    OR->>GW: get_service_graph
+    GW->>TS: TraceQL
+    TS-->>GW: спаны за окно
+    GW-->>OR: рёбра графа
+  and Сводка метрик [FR-02]
+    OR->>GW: get_metrics_summary
+    GW->>TS: PromQL
+    TS-->>GW: временные ряды
+    GW-->>OR: точки изменения
+  end
+  opt Хранилище не ответило [NFR-08]
+    GW-->>OR: ошибка и имя<br/>источника
+    OR->>DB: шаг: error,<br/>degraded_reason
+    Note over DB,GW: сеанс продолжается<br/>по остальным источникам
+  end
+  OR->>OR: аномалии,<br/>ранжирование<br/>[FR-04]
+  OR->>DB: candidate (top-k),<br/>verifying
