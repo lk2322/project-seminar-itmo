@@ -1,0 +1,41 @@
+sequenceDiagram
+  autonumber 18
+  participant API as Веб-интерфейс<br/>и API
+  participant DB as БД<br/>диагностики
+  participant OR as Оркестратор
+  participant GW as Шлюз<br/>инструментов
+  participant TS as Хранилища<br/>телеметрии
+  participant LLM as Сервер<br/>модели
+  actor ENG as Дежурный
+  loop Есть кандидаты, не больше 20 шагов и 4 минут [FR-05, NFR-04]
+    OR->>LLM: граф, аномалии, гипотеза, JSON-схема
+    LLM-->>OR: вызов инструмента или вердикт
+    alt Модель запросила данные
+      OR->>GW: search_logs,<br/>query_metrics,<br/>get_traces
+      GW->>GW: проверка списка,<br/>окна, лимита<br/>[NFR-02]
+      alt Запрос нарушает правила
+        GW-->>OR: rejected
+      else Запрос допустим
+        GW->>TS: запрос<br/>на чтение
+        TS-->>GW: данные или<br/>ошибка [NFR-08]
+        GW-->>OR: сжатый результат,<br/>помечен как данные<br/>[NFR-03, NFR-05]
+      end
+      OR->>DB: agent_step<br/>[NFR-06]
+    else Модель вынесла вердикт
+      OR->>OR: проверка схемы<br/>и ссылок<br/>[NFR-03]
+      OR->>DB: hypothesis,<br/>evidence
+    end
+  end
+  alt Причина подтверждена, все источники доступны
+    OR->>DB: путь [FR-06],<br/>отчёт, done [FR-07]
+  else Причина подтверждена, часть источников недоступна
+    OR->>DB: путь, отчёт,<br/>degraded и причина
+  else Модель недоступна или истекли 4 минуты
+    OR->>DB: отчёт по top-k,<br/>degraded и причина
+  else Причина не подтверждена
+    OR->>DB: отчёт по top-k,<br/>undetermined
+  end
+  OR->>ENG: сообщение в мессенджер: вывод, статус, недоступные источники [FR-08]
+  OR->>DB: audit_event:<br/>время доставки<br/>[NFR-04]
+  ENG->>API: открыть отчёт, оставить отметку (роль oncall) [NFR-07]
+  API->>DB: feedback,<br/>audit_event
