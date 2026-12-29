@@ -1,0 +1,35 @@
+sequenceDiagram
+  autonumber 37
+  participant AM as Alertmanager
+  participant API as Веб-интерфейс<br/>и API
+  participant DB as БД<br/>диагностики
+  participant OR as Оркестратор
+  participant GW as Шлюз<br/>инструментов
+  participant LLM as Сервер<br/>модели
+  actor ENG as Дежурный
+  AM->>API: новый алерт<br/>(webhook)
+  API->>DB: alert без<br/>инцидента
+  API-)OR: alert_id через очередь Redis
+  API-->>AM: 202 Accepted
+  OR->>GW: get_service_graph
+  GW-->>OR: рёбра графа
+  OR->>DB: запрос открытых<br/>инцидентов
+  DB-->>OR: инциденты<br/>связанных сервисов
+  alt Подходящих инцидентов нет
+    OR->>DB: новый incident,<br/>run: queued
+  else Есть подходящие [FR-10]
+    OR->>LLM: алерт и список инцидентов
+    LLM-->>OR: номер инцидента или «новый»,<br/>обоснование
+    OR->>OR: проверка ответа<br/>по списку<br/>[NFR-03]
+    OR->>DB: alert: incident_id,<br/>link_reason
+  else Модель недоступна [NFR-08]
+    OR->>DB: привязка<br/>по графу
+  end
+  opt У открытого инцидента есть новые алерты [FR-11]
+    OR->>DB: через 1 минуту:<br/>run от прошлой<br/>версии
+    Note over DB,LLM: повторный сеанс, сообщения 5–32
+    OR->>DB: changes,<br/>affected_service
+    OR->>ENG: что изменилось, затронутые сервисы
+  end
+  ENG->>API: исправить привязку или закрыть инцидент
+  API->>DB: alert, incident,<br/>audit_event

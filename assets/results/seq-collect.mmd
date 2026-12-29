@@ -27,6 +27,5 @@ sequenceDiagram
     OR->>DB: шаг: error,<br/>degraded_reason
     Note over DB,GW: сеанс продолжается<br/>по остальным источникам
   end
-  OR->>DB: связать алерты<br/>окна [FR-10]
   OR->>OR: аномалии,<br/>ранжирование<br/>[FR-04]
   OR->>DB: candidate (top-k),<br/>verifying
