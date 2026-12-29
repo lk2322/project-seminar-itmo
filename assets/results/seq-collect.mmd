@@ -7,7 +7,7 @@ sequenceDiagram
   participant GW as Шлюз<br/>инструментов
   participant TS as Хранилища<br/>телеметрии
   AM->>API: алерт (webhook)<br/>[FR-01]
-  API->>DB: incident,<br/>run: queued
+  API->>DB: alert, incident,<br/>run: queued
   API-)OR: run_id через очередь Redis
   API-->>AM: 202 Accepted
   OR->>DB: collecting
@@ -27,5 +27,6 @@ sequenceDiagram
     OR->>DB: шаг: error,<br/>degraded_reason
     Note over DB,GW: сеанс продолжается<br/>по остальным источникам
   end
+  OR->>DB: связать алерты<br/>окна [FR-10]
   OR->>OR: аномалии,<br/>ранжирование<br/>[FR-04]
   OR->>DB: candidate (top-k),<br/>verifying
